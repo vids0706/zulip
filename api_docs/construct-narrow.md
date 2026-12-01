@@ -58,6 +58,10 @@ as an empty string.
 
 ## Changes
 
+* In Zulip 14.0 (feature level ZF-671540), support was added for a new
+  filter, `has:widget`, which returns messages that contain a widget,
+  such as a [poll](/help/create-a-poll).
+
 * In Zulip 12.0 (feature level 489), support was added for a new
   filter, `channels:archived`, which returns messages the current user
   received in channels that have been [archived](/help/archive-a-channel).

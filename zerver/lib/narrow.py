@@ -58,6 +58,7 @@ from zerver.models import (
     Realm,
     Recipient,
     Stream,
+    SubMessage,
     Subscription,
     UserMessage,
     UserProfile,
@@ -351,11 +352,17 @@ class NarrowBuilder:
     def by_has(
         self, query: QuerySet[Message], operand: str, maybe_negate: ConditionTransform
     ) -> QuerySet[Message]:
-        if operand not in ["attachment", "image", "link", "reaction"]:
+        if operand not in ["attachment", "image", "link", "reaction", "widget"]:
             raise BadNarrowOperatorError("unknown 'has' operand " + operand)
 
         if operand == "reaction":
             exists_cond = Q(Exists(Reaction.objects.filter(message_id=OuterRef("id"))))
+            return query.filter(maybe_negate(exists_cond))
+
+        if operand == "widget":
+            exists_cond = Q(
+                Exists(SubMessage.objects.filter(message_id=OuterRef("id"), msg_type="widget"))
+            )
             return query.filter(maybe_negate(exists_cond))
 
         col_name = "has_" + operand

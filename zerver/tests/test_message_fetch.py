@@ -746,6 +746,20 @@ class NarrowBuilderTest(ZulipTestCase):
             'WHERE NOT (EXISTS(SELECT %s AS "a" FROM "zerver_reaction" U0 WHERE U0."message_id" = ("zerver_message"."id") LIMIT 1))',
         )
 
+    def test_add_term_using_has_operator_and_widget_operand(self) -> None:
+        term = NarrowParameter(operator="has", operand="widget")
+        self._do_add_term_test(
+            term,
+            'WHERE EXISTS(SELECT %s AS "a" FROM "zerver_submessage" U0 WHERE (U0."message_id" = ("zerver_message"."id") AND U0."msg_type" = %s) LIMIT 1)',
+        )
+
+    def test_add_term_using_has_operator_and_widget_operand_and_negated(self) -> None:
+        term = NarrowParameter(operator="has", operand="widget", negated=True)
+        self._do_add_term_test(
+            term,
+            'WHERE NOT (EXISTS(SELECT %s AS "a" FROM "zerver_submessage" U0 WHERE (U0."message_id" = ("zerver_message"."id") AND U0."msg_type" = %s) LIMIT 1))',
+        )
+
     def test_add_term_using_has_operator_non_supported_operand_should_raise_error(self) -> None:
         term = NarrowParameter(operator="has", operand="non_supported")
         self.assertRaises(BadNarrowOperatorError, self._build_query, term)
@@ -6054,6 +6068,43 @@ class MessageHasKeywordsTest(ZulipTestCase):
         )
         messages = self.assert_json_success(result)["messages"]
         self.assert_length(messages, 1)
+
+    def test_has_widget(self) -> None:
+        self.login("iago")
+        has_widget_narrow = orjson.dumps([dict(operator="has", operand="widget")]).decode()
+        not_has_widget_narrow = orjson.dumps(
+            [dict(operator="has", operand="widget", negated=True)]
+        ).decode()
+
+        # A regular message should not match has:widget.
+        msg_id = self.send_stream_message(self.example_user("hamlet"), "Denmark", content="Hey")
+        result = self.client_get(
+            "/json/messages",
+            dict(narrow=has_widget_narrow, anchor=msg_id, num_before=0, num_after=0),
+        )
+        messages = self.assert_json_success(result)["messages"]
+        self.assert_length(messages, 0)
+
+        # A poll message should match has:widget.
+        msg_id = self.send_stream_message(
+            self.example_user("hamlet"),
+            "Denmark",
+            content="/poll Favourite language?\nPython\nTypeScript",
+        )
+        result = self.client_get(
+            "/json/messages",
+            dict(narrow=has_widget_narrow, anchor=msg_id, num_before=0, num_after=0),
+        )
+        messages = self.assert_json_success(result)["messages"]
+        self.assert_length(messages, 1)
+
+        # The poll message should not match -has:widget.
+        result = self.client_get(
+            "/json/messages",
+            dict(narrow=not_has_widget_narrow, anchor=msg_id, num_before=0, num_after=0),
+        )
+        messages = self.assert_json_success(result)["messages"]
+        self.assert_length(messages, 0)
 
 
 class MessageIsTest(ZulipTestCase):
